@@ -1,0 +1,96 @@
+name: Refresh screenshots
+
+# Runs football-intelligence on real FPL data and saves the pictures used on
+# its page. Start it from the Actions tab.
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+env:
+  # season data as of gameweek 10 of 2026-27; the page's figures use the same data
+  ARCHIVE: 7ca01d3821a68ced454cd1f2195be40ed697629b
+  ANTHROPIC_API_KEY: not-set
+  DB: postgresql://football:football@localhost:5432/football_db
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: football
+          POSTGRES_PASSWORD: football
+          POSTGRES_DB: football_db
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: site
+      - uses: actions/checkout@v4
+        with:
+          repository: WanyoikeNgugi/football-intelligence
+          path: project
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Get season data
+        run: |
+          git init -q archive && cd archive
+          git remote add origin https://github.com/vaastav/Fantasy-Premier-League
+          git sparse-checkout set --no-cone '/data/*/*.csv' '/data/*/gws/*.csv'
+          git fetch -q --depth 1 --filter=blob:none origin "$ARCHIVE"
+          git checkout -q FETCH_HEAD
+          src=data/2026-27; dst=../project/data/FPL/2026
+          mkdir -p $dst/players $dst/fixtures $dst/teams $dst/gws
+          cp $src/players_raw.csv $src/cleaned_players.csv $dst/players/
+          cp $src/fixtures.csv $dst/fixtures/
+          cp $src/teams.csv $dst/teams/
+          for f in $src/gws/gw[0-9]*.csv; do
+            n=$(basename "$f"); cp "$f" "$dst/gws/gw_${n#gw}"
+          done
+
+      - name: Load, transform and predict
+        working-directory: project
+        env:
+          VAASTAV_DIR: ${{ github.workspace }}/archive/data
+        run: |
+          uv sync
+          psql "$DB" -v ON_ERROR_STOP=1 -f ../site/scripts/setup.sql
+          uv run python load_vaastav.py
+          uv run python pipeline.py load-fpl
+          (cd football_dbt && uv run dbt build --profiles-dir . && uv run dbt docs generate --static --profiles-dir .)
+          uv run python pipeline.py retrain
+          uv run python pipeline.py predict --gw 10
+
+      - name: Take screenshots
+        env:
+          AIRFLOW_HOME: ${{ github.workspace }}/airflow
+          AIRFLOW__CORE__DAGS_FOLDER: ${{ github.workspace }}/project/airflow/dags
+          AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+          AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"
+        run: |
+          uv venv -p 3.12 tools-airflow && uv pip install -p tools-airflow apache-airflow==3.4.1
+          uv venv -p 3.12 tools-shots && uv pip install -p tools-shots playwright
+          tools-shots/bin/playwright install --with-deps chromium
+          (cd project && uv run uvicorn api:app --port 8000 &)
+          (cd project && uv run streamlit run app.py --server.port 8501 --server.headless true &)
+          (cd site && python3 -m http.server 8090 &)
+          (export PATH="$PWD/tools-airflow/bin:$PATH"; airflow standalone > airflow.log 2>&1 &)
+          for port in 8000 8501 8080; do
+            timeout 180 bash -c "until curl -s -o /dev/null localhost:$port; do sleep 2; done"
+          done
+          sleep 30
+          mkdir -p site/football-intelligence/img
+          tools-shots/bin/python site/scripts/capture.py "$PWD/site/football-intelligence/img" "$PWD/project" http://localhost:8090
+
+      - name: Save them
+        working-directory: site
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add football-intelligence/img
+          git diff --cached --quiet || git commit -m "Refresh football-intelligence screenshots"
+          git push
