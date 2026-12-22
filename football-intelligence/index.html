@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>football-intelligence by James Ngugi</title>
+<meta name="description" content="How a Fantasy Premier League data platform works, from raw match data to predictions and plain-English answers.">
+<meta property="og:title" content="football-intelligence by James Ngugi">
+<meta property="og:description" content="How a Fantasy Premier League data platform works, from raw match data to predictions and plain-English answers.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://wanyoikengugi.github.io/football-intelligence/">
+<meta property="og:image" content="https://wanyoikengugi.github.io/football-intelligence/img/cover.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap"><nav aria-label="Main"><a class="me" href="/">James Ngugi</a><a href="/#projects">Projects</a><a href="https://github.com/WanyoikeNgugi">GitHub</a><a href="https://www.linkedin.com/in/james-ngugi-a236b5112">LinkedIn</a></nav></div>
+<main>
+<header class="top wrap">
+<h1>football-intelligence</h1>
+<p class="lead">A Fantasy Premier League (FPL) data platform. It turns match data into clean tables, predicts how many points each player will score, and answers questions in plain English.</p>
+<div class="links"><a class="btn main" href="https://github.com/WanyoikeNgugi/football-intelligence">View the code</a><a class="btn" href="#documentation">Read the documentation</a></div>
+</header>
+<div class="pitch">
+<svg class="wide" viewBox="0 0 1000 460" role="img" aria-label="Data moves like a passing move: sources to Postgres, to dbt, to the prediction model, to the API and app.">
+<path class="mark" d="M30 30H970V430H30ZM500 30V430M30 120H150V340H30M970 120H850V340H970M970 185H925V275H970M30 185H75V275H30"/><circle class="mark" cx="500" cy="230" r="70"/>
+<path class="pass" d="M120 250L300 130L480 310L660 140L820 280L948 230"/><circle class="man" cx="120" cy="250" r="17"/><text x="120" y="294" font-size="23" font-weight="750">Sources</text><text x="120" y="317" font-size="18">FPL API and archive</text><circle class="man" cx="300" cy="130" r="17"/><text x="300" y="78" font-size="23" font-weight="750">Postgres</text><text x="300" y="101" font-size="18">raw tables</text><circle class="man" cx="480" cy="310" r="17"/><text x="480" y="354" font-size="23" font-weight="750">dbt</text><text x="480" y="377" font-size="18">clean, tested models</text><circle class="man" cx="660" cy="140" r="17"/><text x="660" y="88" font-size="23" font-weight="750">Model</text><text x="660" y="111" font-size="18">predicts points</text><circle class="man" cx="820" cy="280" r="17"/><text x="820" y="324" font-size="23" font-weight="750">API and app</text><text x="820" y="347" font-size="18">answers</text><circle class="ball" r="11"/></svg>
+<svg class="tall" viewBox="0 0 400 700" role="img" aria-label="Data moves like a passing move: sources to Postgres, to dbt, to the prediction model, to the API and app.">
+<path class="mark" d="M20 20H380V680H20ZM20 350H380M110 20V110H290V20M110 680V590H290V680"/><circle class="mark" cx="200" cy="350" r="55"/>
+<path class="pass" d="M200 90L100 210L290 320L110 440L280 550L200 648"/><circle class="man" cx="200" cy="90" r="17"/><text x="200" y="134" font-size="20" font-weight="750">Sources</text><text x="200" y="154" font-size="15">FPL API and archive</text><circle class="man" cx="100" cy="210" r="17"/><text x="100" y="254" font-size="20" font-weight="750">Postgres</text><text x="100" y="274" font-size="15">raw tables</text><circle class="man" cx="290" cy="320" r="17"/><text x="290" y="364" font-size="20" font-weight="750">dbt</text><text x="290" y="384" font-size="15">clean, tested models</text><circle class="man" cx="110" cy="440" r="17"/><text x="110" y="484" font-size="20" font-weight="750">Model</text><text x="110" y="504" font-size="15">predicts points</text><circle class="man" cx="280" cy="550" r="17"/><text x="280" y="594" font-size="20" font-weight="750">API and app</text><text x="280" y="614" font-size="15">answers</text><circle class="ball" r="11"/></svg>
+</div>
+
+<div class="wrap">
+<section class="step">
+<div><h2>Airflow keeps it running</h2>
+<p>Every two hours, Airflow checks whether a gameweek has finished. If it has, it extracts the new data, loads it, rebuilds the models and saves fresh predictions. If not, it skips the run.</p>
+<p>Understat and FBref are optional sources. If one fails, the pipeline keeps its old data and carries on.</p></div>
+<figure><a href="img/airflow.png"><img src="img/airflow.png" alt="Airflow graph: check for a new gameweek, then extract, load, dbt build, predict and mark as processed" width="1760" height="560" loading="lazy"></a><figcaption>The gameweek pipeline in Airflow</figcaption></figure>
+</section>
+<section class="step">
+<div><h2>dbt turns raw data into tables people can trust</h2>
+<p>Fourteen dbt models work in three layers. Staging cleans the raw tables, intermediate joins them, and marts hold the final player tables.</p>
+<p>In the run shown here, dbt built 14 models and passed all 32 tests. The history behind it covers ten seasons and 253,900 player-match rows.</p></div>
+<figure><a href="img/dbt.png"><img src="img/dbt.png" alt="dbt lineage graph from raw tables through staging and intermediate models to three marts" width="1280" height="800" loading="lazy"></a><figcaption>The lineage graph from dbt docs, raw tables on the left and marts on the right</figcaption></figure>
+</section>
+<section class="step">
+<div><h2>A model predicts the next three gameweeks</h2>
+<p>A random forest looks at each player's recent points, minutes, chances created, price, ownership and opponents. It then predicts their total points over the next three gameweeks.</p>
+<p>These are its top five after gameweek 10 of 2026-27.</p>
+<div class="scroll"><table><thead><tr><th>Player</th><th>Team</th><th class="n">Predicted points</th></tr></thead><tbody>
+<tr><td>Erling Haaland</td><td>Man City</td><td class="n">20.3</td></tr>
+<tr><td>Maxim De Cuyper</td><td>Brighton</td><td class="n">15.4</td></tr>
+<tr><td>David Raya Martín</td><td>Arsenal</td><td class="n">14.8</td></tr>
+<tr><td>Declan Rice</td><td>Arsenal</td><td class="n">14.1</td></tr>
+<tr><td>Nicolas Jackson</td><td>Aston Villa</td><td class="n">13.6</td></tr>
+</tbody></table></div></div>
+<figure><a href="img/api_predict.png"><img src="img/api_predict.png" alt="API response listing predicted points for Erling Haaland, Maxim De Cuyper and David Raya" width="1280" height="800" loading="lazy"></a><figcaption>The same predictions served by the API</figcaption></figure>
+</section>
+<section>
+<h2>How good are the predictions?</h2>
+<p>Better than a simple guess, and far from perfect. The guess is three times a player's recent average. The bars show the average error in points over three gameweeks, so shorter is better.</p>
+<div class="two">
+<div><h3>2025-26, held out from training</h3><div class="bars"><span>Model</span><div class=m><b style="width:76%">4.58</b></div><span>Simple guess</span><div><b style="width:96%">5.73</b></div></div></div>
+<div><h3>2026-27, gameweeks 3 to 7</h3><div class="bars"><span>Model</span><div class=m><b style="width:78%">4.65</b></div><span>Simple guess</span><div><b style="width:98%">5.90</b></div></div><p>1,457 predictions, scored against what happened next.</p></div>
+</div>
+<div class="two">
+<div><h3>What happened to the top picks</h3><div class="scroll"><table><thead><tr><th>Player, after gameweek 7</th><th class="n">Predicted</th><th class="n">Actual</th></tr></thead><tbody>
+<tr><td>Erling Haaland</td><td class="n">18.7</td><td class="n">12</td></tr>
+<tr><td>Riccardo Calafiori</td><td class="n">17.3</td><td class="n">13</td></tr>
+<tr><td>David Raya Martín</td><td class="n">15.7</td><td class="n">18</td></tr>
+<tr><td>Bruno Borges Fernandes</td><td class="n">15.4</td><td class="n">12</td></tr>
+<tr><td>Antoine Semenyo</td><td class="n">14.5</td><td class="n">0</td></tr>
+<tr><td>Morgan Gibbs-White</td><td class="n">14.5</td><td class="n">9</td></tr>
+</tbody></table></div></div>
+<div><h3>Where it goes wrong</h3>
+<p>Single players are hard to call. Antoine Semenyo was predicted 14.5 points and got none. The model explains only about 10% of the variation between players (R² 0.10).</p>
+<p>It also expects too much from its favourites. The 14 players it rated above 15 points averaged 14.0, against a prediction of 18.5.</p>
+<p>In the middle it does well. Predictions between 6 and 9 points averaged 7.5, and those players scored 7.8.</p></div>
+</div>
+</section>
+<section class="step">
+<div><h2>An API serves the results</h2>
+<p>FastAPI exposes players, value picks, history, predictions and model details. Each endpoint can be tried from its own documentation page.</p></div>
+<figure><a href="img/api.png"><img src="img/api.png" alt="Interactive API documentation listing the endpoints" width="1280" height="800" loading="lazy"></a><figcaption>The interactive API documentation</figcaption></figure>
+</section>
+<section class="step">
+<div><h2>Ask a question in plain English</h2>
+<p>Type a question in the app and Claude writes the SQL. The app then shows the result as a table, and as a chart when one suits it.</p>
+<p>AI-written SQL needs limits. The code checks every query first, and it runs as a database user that can only read approved tables. These are real rejections from that check.</p>
+<div class="scroll"><table><thead><tr><th>Query</th><th>Response</th></tr></thead><tbody>
+<tr><td><code>drop table fpl_gw</code></td><td>Only SELECT queries are permitted</td></tr>
+<tr><td><code>select * from pg_user</code></td><td>Unknown table(s): pg_user</td></tr>
+<tr><td><code>select 1; delete from fpl_gw</code></td><td>Multiple statements are not permitted</td></tr>
+</tbody></table></div></div>
+<figure><a href="img/app.png"><img src="img/app.png" alt="The Streamlit app with a question box" width="1280" height="560" loading="lazy"></a><figcaption>The app, ready for a question</figcaption></figure>
+</section>
+<section id="documentation">
+<h2>Documentation</h2>
+<div class="two">
+<div><h3>Run it yourself</h3>
+<p>You need Docker, Python 3.13, <a href="https://docs.astral.sh/uv/">uv</a> and Git LFS.</p>
+<pre>git clone https://github.com/WanyoikeNgugi/football-intelligence
+cd football-intelligence
+uv sync
+docker run -d --name football-db -p 5432:5432 \
+  -e POSTGRES_USER=football \
+  -e POSTGRES_PASSWORD=football \
+  -e POSTGRES_DB=football_db postgres:15</pre>
+<p>Then follow the <a href="https://github.com/WanyoikeNgugi/football-intelligence/blob/HEAD/docs/running.md">running guide</a> to load data and start the apps. Questions in plain English also need an Anthropic API key.</p></div>
+<div><h3>Go deeper</h3>
+<ul>
+<li><a href="https://github.com/WanyoikeNgugi/football-intelligence/blob/HEAD/docs/architecture.md">Architecture</a>: data sources, dbt models, features, endpoints</li>
+<li><a href="https://github.com/WanyoikeNgugi/football-intelligence/blob/HEAD/docs/running.md">Running guide</a>: setup, pipeline commands, scheduling, troubleshooting</li>
+<li><a href="https://github.com/WanyoikeNgugi/football-intelligence/tree/HEAD/football_dbt">dbt project</a>: models, tests and macros</li>
+<li><a href="https://github.com/WanyoikeNgugi/football-intelligence/blob/HEAD/airflow/dags/fpl_pipeline.py">Airflow DAGs</a>: the gameweek pipeline and weekly retraining</li>
+</ul></div>
+</div>
+<h3 style="margin-top:36px">Main endpoints</h3>
+<div class="scroll"><table><thead><tr><th>Endpoint</th><th>Returns</th></tr></thead><tbody>
+<tr><td><code>/predict/points</code></td><td>Latest predictions, best first</td></tr>
+<tr><td><code>/undervalued</code></td><td>Players with high points for their price</td></tr>
+<tr><td><code>/players/search?name=</code></td><td>Players matching a name</td></tr>
+<tr><td><code>/historical/{player_name}</code></td><td>This season next to career averages</td></tr>
+<tr><td><code>/model/info</code></td><td>Features, accuracy and training date</td></tr>
+<tr><td><code>/ask?q=</code></td><td>An answer to a plain-English question</td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2>About these results</h2>
+<p>The figures come from a run on 22 December 2026 using the public <a href="https://github.com/vaastav/Fantasy-Premier-League">Vaastav FPL archive</a>, which had the first ten gameweeks of 2026-27 at the time. The run left out Understat and FBref data, which the prediction model doesn't use.</p>
+</section>
+</div>
+</main>
+<footer id="contact"><div class="wrap">
+<h2>Let's work on something</h2>
+<p>I'm open to collaborating on data and AI projects. Send me a message with the problem and the data you have.</p>
+<div class="links"><a class="btn main" href="mailto:jamesngugi967@gmail.com">Email me</a><a class="btn" href="https://www.linkedin.com/in/james-ngugi-a236b5112">Message me on LinkedIn</a></div>
+</div></footer>
+</body>
+</html>
